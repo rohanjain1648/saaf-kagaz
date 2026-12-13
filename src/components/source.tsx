@@ -41,7 +41,7 @@ export function Quote({ lines }: { lines: number[] }) {
           type="button"
           title={t('source.show')}
           onClick={() => show(lines)}
-          className="block w-full rounded-sm border-s-4 border-margin/70 bg-paper px-4 py-2.5 text-start hover:bg-paper-deep/70"
+          className="block w-full rounded-sm border-s-[3px] border-double border-margin bg-paper px-4 py-2.5 text-start hover:bg-paper-deep/70"
         >
           <span dir="auto" className="block font-typed text-[1.05rem] leading-relaxed text-typed">
             {run.map((id) => byId.get(id)?.text).join(' ')}

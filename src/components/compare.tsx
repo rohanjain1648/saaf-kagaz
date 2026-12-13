@@ -102,7 +102,7 @@ export function Compare({ onSample }: { onSample: (() => Promise<File[]>) | null
 function Version({ label, lines, text }: { label: string; lines: number[]; text: string }) {
   const { t } = useI18n();
   return (
-    <div className="rounded-sm border-s-4 border-margin/70 bg-paper px-4 py-2.5 text-typed">
+    <div className="rounded-sm border-s-[3px] border-double border-margin bg-paper px-4 py-2.5 text-typed">
       <p className="text-base font-medium text-typed/75">
         {label}, {t(lines.length > 1 ? 'source.lines' : 'source.line', { n: rangeText(lines) })}
       </p>
