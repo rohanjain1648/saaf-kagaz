@@ -9,6 +9,15 @@ const lines = z
 
 export const statement = z.object({ text: z.string(), lines });
 
+const warning = z.object({
+  title: z.string().describe('The problem in at most 8 words'),
+  why: z.string().describe('Why this could hurt the reader: what would happen to them, using only numbers that are in the document'),
+  level: z.enum(['high', 'medium']).describe('high: could cost a lot of money, the home, or safety'),
+  normId: z.enum(NORM_IDS).nullable().describe('The matching entry from the list of usual terms, or null'),
+  askFor: z.string().describe('One sentence the reader can say to ask for a fairer term'),
+  lines,
+});
+
 export const explanation = z.object({
   title: z.string().describe('What this document is, in 2 to 6 words'),
   isRental: z.boolean().describe('True for a home rent, lease, leave-and-licence or paying-guest agreement'),
@@ -32,11 +41,11 @@ export const explanation = z.object({
     .array(
       z.object({
         label: z.string().describe('What has to happen, starting with a verb'),
-        when: z.string().describe('The date or time limit as the document gives it'),
+        when: z.string().describe('The date or time limit, in the language of the reader'),
         date: z
           .string()
           .nullable()
-          .describe('YYYY-MM-DD if there is a calendar date or one follows directly from the document; the first one if it repeats; otherwise null'),
+          .describe('YYYY-MM-DD if the document gives a calendar date or one follows directly from it. For something that repeats, the first date it falls on after the start of the agreement: rent due by the 5th of each month from 1 January 2027 is 2027-01-05. Otherwise null.'),
         repeats: z.enum(['none', 'monthly', 'yearly']),
         ifMissed: z.string().nullable().describe('What the document says happens if it is missed; null if it does not say'),
         lines,
@@ -52,18 +61,17 @@ export const explanation = z.object({
       }),
     )
     .describe('What the reader must do or must not do, apart from paying on time'),
-  warnings: z
+  clauses: z
     .array(
       z.object({
-        title: z.string().describe('The problem in at most 8 words'),
-        why: z.string().describe('Why this could hurt the reader, with a concrete example using the numbers in the document'),
-        level: z.enum(['high', 'medium']).describe('high: could cost a lot of money, the home, or safety'),
-        normId: z.enum(NORM_IDS).nullable().describe('The matching entry from the list of usual terms, or null'),
-        askFor: z.string().describe('One sentence the reader can say to ask for a fairer term'),
-        lines,
+        line: z.number().int().describe('First line of the clause'),
+        worst: z.string().describe('The worst this clause lets the other party do, in at most 10 English words. Not shown to the reader.'),
+        warnings: z
+          .array(warning)
+          .describe('Empty if the clause is ordinary and fair. One warning for each way it is unusual, one-sided or risky.'),
       }),
     )
-    .describe('Terms that are unusual, one-sided or risky for the reader, worst first'),
+    .describe('Every clause of the document in order, none left out'),
   steps: z
     .array(
       z.object({

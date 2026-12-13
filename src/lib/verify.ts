@@ -4,7 +4,7 @@
  * The model cites line numbers. This file decides whether those citations hold:
  * do the lines exist, and do they contain the numbers the statement uses?
  */
-import { findAmounts, findDates, findNumbers } from './numbers';
+import { findAmounts, findDates, findNumbers, toAsciiDigits } from './numbers';
 import type { Check, Checked, DocLine } from './types';
 
 /** A clause wraps over several lines, so look just around a citation too. */
@@ -45,14 +45,36 @@ export function cleanCitations(index: LineIndex, ids: readonly (number | undefin
   return [...new Set(real)].sort((a, b) => a - b);
 }
 
-/** Checks one statement: `texts` are the parts of it that may contain numbers. */
+/** The model sometimes types "[L18-L19]" into its text as well as citing it. */
+export const withoutLineTags = (text: string) =>
+  text.replace(/\s*[[(]\s*L\d+(?:\s*[-–,]\s*L?\d+)*\s*[\])]/g, '');
+
+/** Numbers from sums such as "4 days × ₹500 = ₹2,000", if the sum is right. */
+function numbersFromSums(text: string, isKnown: (n: number) => boolean): Set<number> {
+  const accepted = new Set<number>();
+  const number = '₹?\\s*(\\d[\\d,]*(?:\\.\\d+)?)';
+  const sum = new RegExp(`${number}[^\\d×=]{0,24}×\\s*${number}[^\\d×=]{0,24}=\\s*${number}`, 'gu');
+  for (const match of toAsciiDigits(text).matchAll(sum)) {
+    const [a, b, total] = match.slice(1).map((digits) => Number(digits.replace(/,/g, '')));
+    if (a * b === total && isKnown(a) && isKnown(b)) for (const n of [a, b, total]) accepted.add(n);
+  }
+  return accepted;
+}
+
+/**
+ * Checks one statement: `texts` are the parts of it that may contain numbers, and
+ * `given` holds numbers the reader brought up, which need no source.
+ */
 export function checkStatement(
   index: LineIndex,
   cited: readonly (number | undefined)[],
   texts: (string | null | undefined)[],
+  given: ReadonlySet<number> = new Set(),
 ): { lines: number[]; check: Check } {
   const lines = cleanCitations(index, cited);
-  const claimed = [...findNumbers(texts.filter(Boolean).join(' \n ').replace(LONE_ONE, ' '))];
+  const text = texts.filter(Boolean).join(' \n ');
+  const sums = numbersFromSums(text, (n) => index.all.has(n) || given.has(n));
+  const claimed = [...findNumbers(text.replace(LONE_ONE, ' '))].filter((n) => !sums.has(n) && !given.has(n));
   const missingFrom = (ids: number[]) => {
     const near = numbersNear(index, ids);
     return claimed.filter((n) => !near.has(n));
@@ -79,8 +101,9 @@ export function checkAll<T extends { lines: readonly number[] }>(
   index: LineIndex,
   items: T[],
   textsOf: (item: T) => (string | null | undefined)[],
+  given?: ReadonlySet<number>,
 ): Checked<T>[] {
-  return items.map((item) => ({ ...item, ...checkStatement(index, item.lines, textsOf(item)) }));
+  return items.map((item) => ({ ...item, ...checkStatement(index, item.lines, textsOf(item), given) }));
 }
 
 /** True when the document itself contains this date near the cited lines. */

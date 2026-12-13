@@ -1,5 +1,6 @@
+import { findNumbers } from '@/lib/numbers';
 import { answer, askRequest } from '@/lib/schema';
-import { checkAll, indexLines } from '@/lib/verify';
+import { checkAll, indexLines, withoutLineTags } from '@/lib/verify';
 import { route } from '@/server/guard';
 import { runObject } from '@/server/models';
 import { askInstructions, numberedDocument } from '@/server/prompts';
@@ -25,7 +26,9 @@ export const POST = route('ask', 60, askRequest, async ({ lang, lines, question,
   });
 
   // No source, no answer: a sentence whose lines don't exist is not shown.
-  const sentences = checkAll(indexLines(lines), result.answer, (s) => [s.text]).filter((s) => s.lines.length > 0);
+  const told = result.answer.map((s) => ({ ...s, text: withoutLineTags(s.text) }));
+  const asked = findNumbers(question);
+  const sentences = checkAll(indexLines(lines), told, (s) => [s.text], asked).filter((s) => s.lines.length > 0);
   if (!result.found || sentences.length === 0) {
     return Response.json({ found: false, answer: [], askThem: result.askThem });
   }

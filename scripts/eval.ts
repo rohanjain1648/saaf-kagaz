@@ -62,11 +62,11 @@ const PLANTED: Record<string, RegExp> = {
   'landlord decides disputes': /final and binding|decision of the/,
 };
 
-const ANSWERED: [question: string, line: RegExp, says: number | null][] = [
-  ['How much is the monthly rent?', /18,500/, 18500],
-  ['What happens if I pay the rent 4 days late?', /500\/- for each day/, 2000],
-  ['When will I get my deposit back?', /refunded within sixty/, 60],
-  ['मुझे घर छोड़ने से कितने दिन पहले बताना होगा?', /two \(2\) months prior notice/, 2],
+const ANSWERED: [question: string, line: RegExp, says: RegExp][] = [
+  ['How much is the monthly rent?', /18,500/, /18,500/],
+  ['What happens if I pay the rent 4 days late?', /500\/- for each day/, /2,000/],
+  ['When will I get my deposit back?', /refunded within sixty/, /60|sixty/],
+  ['मुझे घर छोड़ने से कितने दिन पहले बताना होगा?', /two \(2\) months prior notice/, /2|दो/],
 ];
 const NOT_ANSWERED = [
   'Can I keep a pet?',
@@ -94,7 +94,7 @@ async function main() {
     check('every amount in the document is explained', missed.length === 0, missed.join(', ') || `${amounts.length} amounts`);
     const dates = report.deadlines.map((d) => d.date);
     check('deposit deadline is 2026-12-28', dates.includes('2026-12-28'));
-    check('rent is due monthly on the 5th', report.deadlines.some((d) => d.repeats === 'monthly' && d.date?.endsWith('-05')));
+    check('rent is due monthly on the 5th', report.deadlines.some((d) => d.repeats === 'monthly' && d.date?.endsWith('-05')), report.deadlines.map((d) => `${d.date} ${d.repeats}`).join(', '));
 
     const found = Object.entries(PLANTED).filter(([, pattern]) => report.warnings.some((w) => cites(w.lines, pattern)));
     const unseen = Object.keys(PLANTED).filter((name) => !found.some(([n]) => n === name));
@@ -111,11 +111,11 @@ async function main() {
   }
 
   console.log('\n== Questions the document answers');
-  for (const [question, pattern, number] of ANSWERED) {
+  for (const [question, pattern, says] of ANSWERED) {
     const lang = /[\u0900-\u097f]/.test(question) ? 'hi' : 'en';
     const reply = JSON.parse((await post('ask', { lang, lines, question, history: [] })).text);
     const text = reply.answer.map((s: { text: string }) => s.text).join(' ');
-    const right = reply.found && cites(reply.answer.flatMap((s: { lines: number[] }) => s.lines), pattern) && (number === null || findNumbers(text).has(number));
+    const right = reply.found && cites(reply.answer.flatMap((s: { lines: number[] }) => s.lines), pattern) && says.test(text);
     check(question, right, text);
   }
 

@@ -12,16 +12,20 @@ import { RESTART } from '@/lib/stream';
 
 export type Task = 'read' | 'explain' | 'ask' | 'translate' | 'compare';
 
-/** Chosen by running scripts/eval.ts; see the README for the numbers. */
-const GEMINI: Record<'careful' | 'quick', string[]> = {
-  careful: ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite'],
-  quick: ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-3-flash-preview', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'],
+/**
+ * Chosen by running scripts/eval.ts. The larger models allow only about 20 free
+ * requests a day each, so the lite models go first: told to judge every clause in
+ * turn, they find the same risky terms.
+ */
+const GEMINI = {
+  careful: ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.1-flash-lite', 'gemini-4-hydrogen', 'gemini-3-flash-preview', 'gemma-4-31b-it'],
+  quick: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemma-4-31b-it', 'gemini-2.5-flash', 'gemini-4-hydrogen'],
 };
 const GATEWAY = ['google/gemini-3.8-flash', 'anthropic/claude-sonnet-5.5'];
 const NEEDS: Record<Task, keyof typeof GEMINI> = {
   explain: 'careful',
-  ask: 'careful',
   compare: 'careful',
+  ask: 'quick',
   read: 'quick',
   translate: 'quick',
 };
@@ -31,12 +35,14 @@ const PATIENCE_MS = 25_000;
 
 export class NoModelError extends Error {}
 
-type Candidate = { name: string; model: LanguageModel };
+type Candidate = { name: string; model: LanguageModel; /** Gemma rejects the reasoning setting. */ reasoning?: 'minimal' };
 
 export function candidates(task: Task, env: Record<string, string | undefined> = process.env): Candidate[] {
   const list: Candidate[] = [];
   if (env.GOOGLE_GENERATIVE_AI_API_KEY) {
-    for (const name of GEMINI[NEEDS[task]]) list.push({ name, model: google(name) });
+    for (const name of GEMINI[NEEDS[task]]) {
+      list.push({ name, model: google(name), reasoning: name.startsWith('gemini') ? 'minimal' : undefined });
+    }
   }
   if (env.AI_GATEWAY_API_KEY || env.VERCEL_OIDC_TOKEN || env.VERCEL) {
     for (const name of GATEWAY) list.push({ name: `gateway:${name}`, model: name });
@@ -54,7 +60,7 @@ type Job<S extends z.ZodType> = {
   patience?: number;
 };
 
-const settings = { temperature: 0, reasoning: 'minimal', maxRetries: 0 } as const;
+const settings = { temperature: 0, maxRetries: 0 } as const;
 
 globalThis.AI_SDK_LOG_WARNINGS = false;
 
@@ -75,7 +81,7 @@ async function firstThatWorks<T>(
   task: Task,
   models: Candidate[],
   signal: AbortSignal | undefined,
-  attempt: (model: LanguageModel) => Promise<T>,
+  attempt: (candidate: Candidate) => Promise<T>,
 ): Promise<T> {
   let round = models;
   for (const pause of [0, 2_000]) {
@@ -84,7 +90,7 @@ async function firstThatWorks<T>(
     const busy: Candidate[] = [];
     for (const candidate of round) {
       try {
-        return await attempt(candidate.model);
+        return await attempt(candidate);
       } catch (error) {
         if (signal?.aborted) throw error;
         // The name and status only, never the document.
@@ -98,10 +104,11 @@ async function firstThatWorks<T>(
 }
 
 export function runObject<S extends z.ZodType>(job: Job<S>, models = candidates(job.task)): Promise<z.infer<S>> {
-  return firstThatWorks(job.task, models, job.signal, async (model) => {
+  return firstThatWorks(job.task, models, job.signal, async ({ model, reasoning }) => {
     const result = await generateText({
       ...settings,
       model,
+      reasoning,
       instructions: job.instructions,
       messages: job.messages,
       output: Output.object({ schema: job.schema }),
@@ -135,7 +142,7 @@ export function runStream<S extends z.ZodType>(job: Job<S>, models = candidates(
       output!.enqueue(encoder.encode(text));
     };
 
-    firstThatWorks(job.task, models, signal, async (model) => {
+    firstThatWorks(job.task, models, signal, async ({ model, reasoning }) => {
       if (output) send(RESTART);
       const stalled = new AbortController();
       const watch = () => setTimeout(() => stalled.abort(), PATIENCE_MS);
@@ -144,6 +151,7 @@ export function runStream<S extends z.ZodType>(job: Job<S>, models = candidates(
         const result = streamText({
           ...settings,
           model,
+          reasoning,
           instructions: job.instructions,
           messages: job.messages,
           output: Output.object({ schema: job.schema }),

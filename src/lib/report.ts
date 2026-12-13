@@ -1,10 +1,12 @@
 /** Turns the model's raw explanation into a checked report. */
 import type { Explanation } from './schema';
 import type { Checked, DocLine } from './types';
-import { checkAll, dateIsWritten, findLeftovers, indexLines, type Leftover } from './verify';
-import { isRealDate } from './numbers';
+import { checkAll, checkStatement, dateIsWritten, findLeftovers, indexLines, withoutLineTags, type Leftover } from './verify';
+import { norm } from './norms';
+import { findNumbers, isRealDate } from './numbers';
 
 type Items<K extends keyof Explanation> = Explanation[K] extends (infer T)[] ? T : never;
+type Warning = Items<'clauses'>['warnings'][number];
 
 export type Deadline = Checked<Items<'deadlines'>> & {
   /** False when the AI worked the date out, for example "11 months from the start". */
@@ -19,16 +21,24 @@ export type Report = {
   money: Checked<Items<'money'>>[];
   deadlines: Deadline[];
   duties: Checked<Items<'duties'>>[];
-  warnings: Checked<Items<'warnings'>>[];
+  warnings: Checked<Warning>[];
   steps: Checked<Items<'steps'>>[];
   leftovers: Leftover[];
 };
 
-export function buildReport(raw: Explanation, lines: DocLine[]): Report {
+export function buildReport(explanation: Explanation, lines: DocLine[]): Report {
+  const raw = mapProse(explanation, withoutLineTags);
   const index = indexLines(lines);
   const money = checkAll(index, raw.money, (m) => [m.amount, m.detail]);
   const duties = checkAll(index, raw.duties, (d) => [d.text, d.ifNot]);
-  const warnings = checkAll(index, raw.warnings, (w) => [w.title]);
+  const warnings = raw.clauses
+    .flatMap((clause) => clause.warnings)
+    .map((w) => {
+      const normId = raw.isRental ? w.normId : null;
+      // A warning may repeat a number from the rule it is compared with.
+      const usual = findNumbers(norm(normId)?.usual ?? '');
+      return { ...w, normId, ...checkStatement(index, w.lines, [w.title, w.why], usual) };
+    });
   const deadlines = checkAll(index, raw.deadlines, (d) => [d.ifMissed]).map((d) => {
     const date = d.date && isRealDate(d.date) ? d.date : null;
     return { ...d, date, dateWritten: date !== null && dateIsWritten(index, date, d.lines) };
@@ -41,9 +51,7 @@ export function buildReport(raw: Explanation, lines: DocLine[]): Report {
     money,
     deadlines: deadlines.sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999')),
     duties,
-    warnings: warnings
-      .map((w) => ({ ...w, normId: raw.isRental ? w.normId : null }))
-      .sort((a, b) => Number(b.level === 'high') - Number(a.level === 'high')),
+    warnings: warnings.sort((a, b) => Number(b.level === 'high') - Number(a.level === 'high')),
     steps: checkAll(index, raw.steps, (s) => [s.text, s.by]),
   };
   const dates = deadlines.map((d) => d.date);

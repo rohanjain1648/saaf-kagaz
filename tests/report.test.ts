@@ -20,9 +20,16 @@ const raw: Explanation = {
     { label: 'Start', when: '1 January 2027', date: '2027-01-01', repeats: 'none', ifMissed: null, lines: [1] },
   ],
   duties: [],
-  warnings: [
-    { title: 'Medium', why: '', level: 'medium', normId: null, askFor: '', lines: [4] },
-    { title: 'Owner can walk in', why: '', level: 'high', normId: 'entry-notice', askFor: '', lines: [4] },
+  clauses: [
+    { line: 1, worst: 'nothing', warnings: [] },
+    {
+      line: 4,
+      worst: 'walk in unannounced',
+      warnings: [
+        { title: 'Medium', why: '', level: 'medium', normId: null, askFor: '', lines: [4] },
+        { title: 'Owner can walk in', why: 'Without even 24 hours notice', level: 'high', normId: 'entry-notice', askFor: '', lines: [4] },
+      ],
+    },
   ],
   steps: [],
 };
@@ -34,6 +41,9 @@ describe('buildReport', () => {
   });
   it('puts the worst warning first', () => {
     expect(report.warnings[0].title).toBe('Owner can walk in');
+  });
+  it('lets a warning quote the rule it is compared with', () => {
+    expect(report.warnings[0].check).toBe('confirmed');
   });
   it('drops rental rules when the document is not a rental', () => {
     expect(buildReport({ ...raw, isRental: false }, lines).warnings[0].normId).toBeNull();

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { checkStatement, dateIsWritten, englishLeftIn, findLeftovers, indexLines, sameNumbers } from '@/lib/verify';
+import { checkStatement, dateIsWritten, englishLeftIn, findLeftovers, indexLines, sameNumbers, withoutLineTags } from '@/lib/verify';
+import { findNumbers } from '@/lib/numbers';
 import type { DocLine } from '@/lib/types';
 
 const lines: DocLine[] = [
@@ -61,6 +62,28 @@ describe('checkStatement, false alarms', () => {
   });
   it('accepts a date that is written elsewhere, over two lines', () => {
     expect(checkStatement(small, [2], ['Start paying on 1 January 2027']).check).toBe('moved');
+  });
+});
+
+describe('checkStatement, sums', () => {
+  const given = findNumbers('What if I pay 4 days late?');
+  it('confirms a correct sum that uses a number from the document', () => {
+    expect(checkStatement(index, [10], ['4 days × ₹500 = ₹2,000'], given).check).toBe('confirmed');
+    expect(checkStatement(index, [10], ['4 दिन × ₹500 = ₹2,000'], given).check).toBe('confirmed');
+  });
+  it('flags a wrong sum', () => {
+    expect(checkStatement(index, [10], ['4 days × ₹500 = ₹2,500'], given).check).toBe('unconfirmed');
+  });
+  it('flags a correct sum on a made-up number', () => {
+    expect(checkStatement(index, [10], ['4 days × ₹700 = ₹2,800'], given).check).toBe('unconfirmed');
+  });
+});
+
+describe('withoutLineTags', () => {
+  it('removes citations the model typed into its text', () => {
+    expect(withoutLineTags('You must pay ₹500 [L18-L19]. Then leave (L3, L4).')).toBe('You must pay ₹500. Then leave.');
+    expect(withoutLineTags('Pay rent [L5].')).toBe('Pay rent.');
+    expect(withoutLineTags('Flat (302) on the 5th')).toBe('Flat (302) on the 5th');
   });
 });
 

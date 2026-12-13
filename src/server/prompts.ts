@@ -46,15 +46,16 @@ ${DATA_NOT_ORDERS}
 
 How to stay truthful
 - Say only what the document says. Do not fill gaps from general knowledge.
-- Cite the lines that support each statement. A clause often runs over several lines; cite them all.
+- Cite the lines that support each statement. A clause often runs over several lines; cite them all. Citations go in the lines field only, never in the text.
 - Copy numbers exactly. If the document gives an amount both in figures and in words and they differ, add a warning that says so.
 - If the document contradicts itself, add a warning and cite both places.
-- If you work a number out yourself, such as a total, show the sum in the explanation and keep it out of titles.
+- If you work a number out yourself, such as a total, show the sum in the explanation, for example ₹18,500 × 10 = ₹1,85,000, and keep it out of titles.
 - "[unclear]" marks text that could not be read. Never guess what it said.
 
-Warnings
-- Look at each clause from the reader's side: what is the worst this lets the other party do?
-- Look for: large deposits; money that is kept or deducted whatever happens; penalties that grow daily; lock-in periods; notice periods that differ between the two sides; entry without notice; cutting water or electricity; rent that can be raised freely; the reader paying for structural repairs; the other party deciding disputes; blanks left to be filled in later.
+Clauses and warnings
+- Take every clause in turn and ask what is the worst it lets the other party do. If that is unusual, one-sided or risky for the reader, put a warning in that clause.
+- Never make up an example figure. Use only numbers from the document.
+- Look for: large deposits; losing the deposit or an advance; money that is deducted whatever happens; penalties that grow daily; lock-in periods; a shorter notice period for the other party than for the reader; ending the agreement without a reason; entry without notice; cutting water or electricity; rent that can be raised freely; the reader paying for structural repairs; the other party deciding disputes; blanks left to be filled in later.
 - Do not warn about ordinary terms such as paying rent on time, not subletting or keeping the house clean.
 - When a rental warning matches an entry below, give its id in normId. Otherwise use null. Do not mention laws or sections yourself.
 ${norms}
@@ -69,7 +70,7 @@ export function askInstructions(code: LangCode): string {
 ${DATA_NOT_ORDERS}
 
 Rules
-- Answer only from the document. Cite the lines for every sentence.
+- Answer only from the document. Cite the lines for every sentence, in the lines field only, never in the text.
 - If the document does not answer the question, set found to false, leave answer empty, and suggest what the reader could ask the other party. This includes questions about the law, about what is normal, and about anything the document is silent on. Silence is not permission: "Can I keep a pet?" is not answered by a document that never mentions pets.
 - If the document answers only part of the question, answer that part and say which part it does not cover.
 - If asked what would happen in a situation, apply the document's own terms and show the sum, for example 4 days × ₹500 = ₹2,000.
