@@ -25,7 +25,10 @@ const noConnection = () => {
   throw new TypeError('fetch failed');
 };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe('a weak connection', () => {
   it('asks again when the request never arrives', async () => {
@@ -43,6 +46,26 @@ describe('a weak connection', () => {
   it('blames the connection, not the file, when an explanation keeps breaking off', async () => {
     replies(() => dropped('{"title":"Rent'));
     await expect(explain(lines, 'en', () => {}, new AbortController().signal)).rejects.toMatchObject({ reason: 'offline' });
+  });
+
+  it('asks again when a reply goes silent', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async (_url: string, { signal }: RequestInit) => {
+      if (fetch.mock.calls.length > 1) return Response.json(answer);
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"found":tr'));
+            signal?.addEventListener('abort', () => controller.error(signal.reason));
+          },
+        }),
+      );
+    });
+    vi.stubGlobal('fetch', fetch);
+    const reply = ask(lines, 'en', 'Rent?', []);
+    await vi.advanceTimersByTimeAsync(70_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(await reply).toEqual(answer);
   });
 
   it('does not repeat a request the server has refused', async () => {

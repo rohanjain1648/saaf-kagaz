@@ -17,29 +17,43 @@ export class ApiProblem extends Error {
 
 /** Long enough for a phone to find its signal again. */
 const RECONNECT_MS = 1_000;
+/** A connection can die without an error. The server may need 25 s per model it tries. */
+const SILENCE_MS = 60_000;
 
 /**
  * Sends a request and reads the reply with `read`. Phones lose their connection,
- * before or during a reply, so a dropped request is sent once more.
+ * before or during a reply, so a request that drops or goes silent is sent once more.
  */
 async function post<T>(path: string, body: unknown, read: (response: Response) => Promise<T>, signal?: AbortSignal): Promise<T> {
   for (let attempt = 1; ; attempt++) {
+    const silent = new AbortController();
+    const watch = () => setTimeout(() => silent.abort(), SILENCE_MS);
+    let timer = watch();
+    const heard = new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        clearTimeout(timer);
+        timer = watch();
+        controller.enqueue(chunk);
+      },
+    });
     try {
       const response = await fetch(`/api/${path}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
-        signal,
+        signal: signal ? AbortSignal.any([signal, silent.signal]) : silent.signal,
       });
       if (!response.ok) {
         const reply = await response.json().catch(() => null);
         throw new ApiProblem(reply?.error ?? 'ai_down');
       }
-      return await read(response);
+      return await read(new Response(response.body?.pipeThrough(heard)));
     } catch (error) {
       if (signal?.aborted || error instanceof ApiProblem) throw error;
       if (attempt === 2) throw new ApiProblem('offline');
       await new Promise((resolve) => setTimeout(resolve, RECONNECT_MS));
+    } finally {
+      clearTimeout(timer);
     }
   }
 }
