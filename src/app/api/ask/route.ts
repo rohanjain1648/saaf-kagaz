@@ -25,9 +25,9 @@ export const POST = route('ask', 60, askRequest, async ({ lang, lines, question,
   });
 
   // No source, no answer: a sentence whose lines don't exist is not shown.
-  const sentences = checkAll(indexLines(lines), result.answer, () => []).filter((s) => s.lines.length > 0);
+  const sentences = checkAll(indexLines(lines), result.answer, (s) => [s.text]).filter((s) => s.lines.length > 0);
   if (!result.found || sentences.length === 0) {
     return Response.json({ found: false, answer: [], askThem: result.askThem });
   }
-  return Response.json({ found: true, answer: sentences.map(({ text, lines }) => ({ text, lines })), askThem: null });
+  return Response.json({ found: true, answer: sentences, askThem: null });
 });
