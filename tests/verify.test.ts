@@ -46,11 +46,19 @@ describe('dateIsWritten', () => {
 
 describe('findLeftovers', () => {
   it('lists amounts and dates nobody explained', () => {
-    const left = findLeftovers(lines, [5, 8], ['₹18,500', '₹1,85,000']);
-    expect(left).toEqual([
+    expect(findLeftovers(lines, ['Rent is ₹18,500', 'Deposit is ₹1,85,000'], [])).toEqual([
       { text: '1st January 2027', line: 2, kind: 'date' },
       { text: 'Rs. 500/-', line: 10, kind: 'amount' },
     ]);
+  });
+  it('is not fooled when the line next to it was explained', () => {
+    const doc = ['Late fee of Rs. 500/- a day.', 'Upkeep of Rs. 2,500/- a month.'].map((text, i) => ({ id: i + 1, page: 1, text }));
+    expect(findLeftovers(doc, ['₹500 a day'], []).map((l) => l.text)).toEqual(['Rs. 2,500/-']);
+  });
+  it('finds a date that is split over two lines, and skips explained ones', () => {
+    const doc = ['Balance to be paid before 28th', 'December 2026, failing which'].map((text, i) => ({ id: i + 1, page: 1, text }));
+    expect(findLeftovers(doc, [], []).map((l) => l.text)).toEqual(['28th December 2026']);
+    expect(findLeftovers(doc, [], ['2026-12-28'])).toEqual([]);
   });
 });
 

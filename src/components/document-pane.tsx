@@ -69,7 +69,7 @@ export function DocumentPane({ onClose }: { onClose?: () => void }) {
 function PageText({ page }: { page: DocPage }) {
   const { doc, marked } = useViewer();
   return (
-    <ol className="py-4 pe-5 font-typed text-[1.05rem] leading-relaxed" dir="ltr">
+    <ol className="py-4 pe-4 font-typed text-base leading-relaxed lg:text-[0.95rem]" dir="ltr">
       {doc.lines
         .filter((line) => line.page === page.number)
         .map((line) => {
@@ -77,7 +77,7 @@ function PageText({ page }: { page: DocPage }) {
           return (
             <li key={line.id} data-marked={isMarked || undefined} className="flex">
               {/* The ruled margin of legal paper, used to number the lines. */}
-              <span aria-hidden className="w-12 shrink-0 border-e-2 border-margin/50 pe-2 text-end font-sans text-base text-typed/65 select-none">
+              <span aria-hidden className="w-11 shrink-0 border-e-2 border-margin/50 pe-2 text-end font-sans text-[0.95rem] text-typed/65 select-none">
                 {line.id}
               </span>
               <span dir="auto" className="min-w-0 flex-1 ps-3 break-words">

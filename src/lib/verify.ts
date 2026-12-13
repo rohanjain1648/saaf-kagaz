@@ -83,24 +83,25 @@ export function dateIsWritten(index: LineIndex, isoDate: string, cited: number[]
 
 export type Leftover = { text: string; line: number; kind: 'amount' | 'date' };
 
-/** Amounts and dates in the document that no extracted item points to. */
-export function findLeftovers(lines: DocLine[], coveredLines: Iterable<number>, coveredTexts: string[]): Leftover[] {
-  const covered = new Set<number>();
-  for (const id of coveredLines) for (let i = id - REACH; i <= id + REACH; i++) covered.add(i);
-  const mentioned = findNumbers(coveredTexts.join(' \n '));
-  const seen = new Set<string>();
+/** Amounts and dates in the document that the explanation never mentions. */
+export function findLeftovers(lines: DocLine[], explained: string[], explainedDates: (string | null)[]): Leftover[] {
+  const amounts = findNumbers(explained.join(' \n '));
+  const dates = new Set(explainedDates);
   const leftovers: Leftover[] = [];
-  const add = (item: Leftover, key: string) => {
-    if (seen.has(key) || covered.has(item.line)) return;
-    seen.add(key);
-    leftovers.push(item);
-  };
-  for (const line of lines) {
-    for (const a of findAmounts(line.text)) {
-      if (!mentioned.has(a.value)) add({ text: a.text, line: line.id, kind: 'amount' }, `a${a.value}`);
+  lines.forEach((line, i) => {
+    for (const { value, text } of findAmounts(line.text)) {
+      if (amounts.has(value)) continue;
+      amounts.add(value); // list each one once
+      leftovers.push({ text, line: line.id, kind: 'amount' });
     }
-    for (const d of findDates(line.text)) add({ text: d.text, line: line.id, kind: 'date' }, `d${d.iso}`);
-  }
+    // A date may run on into the next line. Only take those that start here.
+    const joined = `${line.text} ${lines[i + 1]?.text ?? ''}`;
+    for (const { iso, text, index } of findDates(joined)) {
+      if (index >= line.text.length || dates.has(iso)) continue;
+      dates.add(iso);
+      leftovers.push({ text, line: line.id, kind: 'date' });
+    }
+  });
   return leftovers;
 }
 

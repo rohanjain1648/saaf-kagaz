@@ -33,8 +33,7 @@ export function buildReport(raw: Explanation, lines: DocLine[]): Report {
     const date = d.date && isRealDate(d.date) ? d.date : null;
     return { ...d, date, dateWritten: date !== null && dateIsWritten(index, date, d.lines) };
   });
-  const explained = [...money, ...duties, ...warnings, ...deadlines];
-  return {
+  const checked: Omit<Report, 'leftovers'> = {
     title: raw.title,
     isRental: raw.isRental,
     summary: checkAll(index, raw.summary, (s) => [s.text]),
@@ -46,12 +45,9 @@ export function buildReport(raw: Explanation, lines: DocLine[]): Report {
       .map((w) => ({ ...w, normId: raw.isRental ? w.normId : null }))
       .sort((a, b) => Number(b.level === 'high') - Number(a.level === 'high')),
     steps: checkAll(index, raw.steps, (s) => [s.text, s.by]),
-    leftovers: findLeftovers(
-      lines,
-      explained.flatMap((item) => item.lines),
-      money.map((m) => m.amount),
-    ),
   };
+  const dates = deadlines.map((d) => d.date);
+  return { ...checked, leftovers: findLeftovers(lines, proseOf(checked), dates) };
 }
 
 /** Fields that hold codes or come straight from the document. */
@@ -69,7 +65,7 @@ export function mapProse<T>(value: T, change: (text: string) => string): T {
   return value;
 }
 
-export function proseOf(report: Report): string[] {
+export function proseOf(report: Omit<Report, 'leftovers'>): string[] {
   const texts: string[] = [];
   mapProse(report, (text) => (texts.push(text), text));
   return texts;
