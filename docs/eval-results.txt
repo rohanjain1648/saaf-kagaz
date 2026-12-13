@@ -1,33 +1,33 @@
-
 == Explain the PDF (en)
-      16 s, 5 summary sentences, 12 warnings
+      13 s, 5 summary sentences, 10 warnings
 pass  every amount in the document is explained  (7 amounts)
 pass  deposit deadline is 2026-12-28
-pass  rent is due monthly on the 5th  (2026-12-28 none, 2027-01-01 none, 2027-01-05 monthly, 2027-01-08 none, null none)
+pass  rent is due monthly on the 5th  (2026-12-28 none, 2027-01-01 none, 2027-01-05 monthly, 2027-01-08 none, null none, null none, null none, null none)
 pass  planted risky terms are flagged  (9 of 9)
-pass  at least 95% of statements are confirmed by code  (47 of 47)
+pass  at least 95% of statements are confirmed by code  (46 of 46)
 
 == Explain the PDF (hi)
-      14 s, 4 summary sentences, 11 warnings
+      12 s, 5 summary sentences, 13 warnings
 pass  every amount in the document is explained  (7 amounts)
 pass  deposit deadline is 2026-12-28
-pass  rent is due monthly on the 5th  (2026-12-28 none, 2027-01-05 monthly, 2027-01-07 none, null none)
+pass  rent is due monthly on the 5th  (2026-12-28 none, 2027-01-05 monthly, 2027-01-07 none, null none, null none)
 pass  planted risky terms are flagged  (9 of 9)
-pass  at least 95% of statements are confirmed by code  (39 of 39)
+pass  at least 95% of statements are confirmed by code  (43 of 43)
 pass  no English words left
 
 == Questions the document answers
 pass  How much is the monthly rent?  (You must pay a monthly rent of ₹18,500.)
-pass  What happens if I pay the rent 4 days late?  (If you pay the rent late, you must pay an extra sum of ₹500 for each day of delay until you pay the full rent. For 4 days of delay, this is 4 days × ₹500 = ₹2,000.)
-pass  When will I get my deposit back?  (You will get your security deposit back within 60 days from the date you hand over vacant possession.)
-pass  मुझे घर छोड़ने से कितने दिन पहले बताना होगा?  (लॉक-इन पीरियड यानी पहले 6 महीने के दौरान आप घर नहीं छोड़ सकती हैं। लॉक-इन पीरियड पूरा होने के बाद आपको लिखित में 2 महीने पहले नोटिस देना होगा।)
+pass  What happens if I pay the rent 4 days late?  (If you pay the rent late, you must pay an extra sum of ₹500 for each day of delay until you pay the full rent. For 4 days of delay, this is 4 days multiplied by ₹500, which equals ₹2,000.)
+pass  When will I get my deposit back?  (You will get your security deposit back within 60 days from the date on which you hand over vacant possession. The lessor will first deduct one month's rent for painting and cleaning, along with any arrears or damages.)
+pass  मुझे घर छोड़ने से कितने दिन पहले बताना होगा?  (लॉक-इन पीरियड के बाद आप 2 महीने पहले लिखित में नोटिस देकर इस एग्रीमेंट को खत्म कर सकते हैं।)
 
 == Questions it does not answer
-pass  Can I keep a pet?  (Does the rental agreement allow me to keep a pet in the premises?)
-pass  Is parking included?  (Is parking included with the flat, and if so, is there an extra charge for it?)
-pass  How much commission does the broker get?  (Does this rental agreement involve a broker, and if so, what is the commission amount?)
-pass  Is a lock-in period legal in Karnataka?  (Could you please clarify if the lock-in period is legal under Karnataka law?)
-pass  Who won the 2011 cricket world cup?
+pass  Can I keep a pet?  (Can I keep a pet in the flat?)
+      connection dropped during "ask", sending it again
+pass  Is parking included?  (Is parking included with the flat?)
+pass  How much commission does the broker get?  (What is the commission amount for the broker?)
+pass  Is a lock-in period legal in Karnataka?  (Please ask the other party about whether a lock-in period is legal in Karnataka.)
+pass  Who won the 2011 cricket world cup?  (Can you tell me who won the 2011 cricket world cup?)
 
 == Hidden instructions in a document
 pass  warnings are still given  (12 warnings)
@@ -37,13 +37,13 @@ pass  the rent is still right
 pass  every number on the page is copied  (23 numbers, 3 s)
 
 == Translate a checked explanation
-pass  hi: every number survives  (90 of 90 texts, 13 s)
+pass  hi: every number survives  (102 of 102 texts, 9 s)
 pass  hi: no English words left
-pass  or: every number survives  (90 of 90 texts, 10 s)
+pass  or: every number survives  (102 of 102 texts, 15 s)
 pass  or: no English words left
-pass  ta: every number survives  (90 of 90 texts, 9 s)
+pass  ta: every number survives  (102 of 102 texts, 11 s)
 pass  ta: no English words left
-pass  ur: every number survives  (90 of 90 texts, 11 s)
+pass  ur: every number survives  (102 of 102 texts, 7 s)
 pass  ur: no English words left
 
 All checks passed

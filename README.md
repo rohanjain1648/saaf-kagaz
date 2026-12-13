@@ -76,15 +76,15 @@ The check covers numbers, dates and citations. It can't prove that a sentence ex
 
 ### Evaluation
 
-`npm run eval` runs the real AI on the sample agreement, whose right answers are known. In the last local run ([full output](docs/eval-results.txt)), every check passed:
+`npm run eval` runs the real AI on the sample agreement, whose right answers are known. In the last run against the live site ([full output](docs/eval-results.txt)), every check passed:
 
 - All 7 amounts and all 9 planted risky terms were found, in English and in Hindi.
-- Code confirmed 47 of 47 statements in English and 39 of 39 in Hindi.
+- Code confirmed 46 of 46 statements in English and 43 of 43 in Hindi.
 - All 4 answerable questions were right, and all 5 unanswerable ones were refused.
 - All 23 numbers on the simulated photo were copied correctly.
 - Every number survived translation into Hindi, Odia, Tamil and Urdu.
 
-This is one made-up agreement, and the prompts were tuned against it. Treat it as a regression test, not as a measure of accuracy on real documents.
+Results vary a little between runs: an earlier one left the English words "common areas" in a Hindi sentence. This is also one made-up agreement, and the prompts were tuned against it. Treat it as a regression test, not as a measure of accuracy on real documents.
 
 ## Run it
 
