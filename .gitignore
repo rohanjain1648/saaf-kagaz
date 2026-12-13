@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+.env*
+!.env.example
+.vercel
+.remember/
+*.tsbuildinfo
+next-env.d.ts
+test-results/
+coverage/
+
+.vercel
+.env*.local
