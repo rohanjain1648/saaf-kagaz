@@ -3,7 +3,7 @@ import { route } from '@/server/guard';
 import { runObject } from '@/server/models';
 import { compareInstructions } from '@/server/prompts';
 
-export const maxDuration = 90;
+export const maxDuration = 300;
 
 /** Explains differences that the browser has already found by comparing words. */
 export const POST = route('compare', 20, compareRequest, async ({ lang, changes }, request) => {

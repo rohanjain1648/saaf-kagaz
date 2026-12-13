@@ -4,7 +4,7 @@ import { route } from '@/server/guard';
 import { runObject } from '@/server/models';
 import { askInstructions, numberedDocument } from '@/server/prompts';
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 /** Answers a question from the document, or says that the document doesn't. */
 export const POST = route('ask', 60, askRequest, async ({ lang, lines, question, history }, request) => {

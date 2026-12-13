@@ -9,6 +9,13 @@ import type { Check, Checked, DocLine } from './types';
 
 /** A clause wraps over several lines, so look just around a citation too. */
 const REACH = 1;
+/** How far away a neighbouring clause may be and still lend a small number. */
+const NEARBY = 4;
+
+/** "7. Lock-in" is a heading, not the number seven. */
+const CLAUSE_NUMBER = /^\s*\(?\d{1,2}(?:\.\d{1,2})*[.)]\s+(?=\p{L})/u;
+/** "one-sided", "one of": rarely a claim about the document. */
+const LONE_ONE = /\bone\b(?!\s+(?:hundred|thousand|lakh|crore))/gi;
 
 export type LineIndex = {
   byId: Map<number, DocLine>;
@@ -17,7 +24,7 @@ export type LineIndex = {
 };
 
 export function indexLines(lines: DocLine[]): LineIndex {
-  const numbers = new Map(lines.map((line) => [line.id, findNumbers(line.text)]));
+  const numbers = new Map(lines.map((line) => [line.id, findNumbers(line.text.replace(CLAUSE_NUMBER, ''))]));
   const all = new Set<number>();
   for (const set of numbers.values()) for (const n of set) all.add(n);
   return { byId: new Map(lines.map((line) => [line.id, line])), numbers, all };
@@ -45,23 +52,27 @@ export function checkStatement(
   texts: (string | null | undefined)[],
 ): { lines: number[]; check: Check } {
   const lines = cleanCitations(index, cited);
-  const claimed = [...findNumbers(texts.filter(Boolean).join(' \n '))];
-  const near = numbersNear(index, lines);
-  const missing = claimed.filter((n) => !near.has(n));
+  const claimed = [...findNumbers(texts.filter(Boolean).join(' \n ').replace(LONE_ONE, ' '))];
+  const missingFrom = (ids: number[]) => {
+    const near = numbersNear(index, ids);
+    return claimed.filter((n) => !near.has(n));
+  };
 
-  if (lines.length > 0 && missing.length === 0) return { lines, check: 'confirmed' };
+  const missing = missingFrom(lines);
+  if (missing.length === 0) return { lines, check: lines.length > 0 ? 'confirmed' : 'unconfirmed' };
   if (missing.some((n) => !index.all.has(n))) return { lines, check: 'unconfirmed' };
-  if (missing.length === 0) return { lines, check: 'unconfirmed' };
 
-  // Every number exists, just not where the model said. Small numbers turn up
-  // anywhere, so only move the citation when the number appears on one line.
+  // Every number is somewhere in the document, just not where the model said.
+  // Point at the line too if it is the only one with that number, or close by.
   const moved = new Set(lines);
   for (const n of missing) {
     const homes = [...index.numbers].filter(([, set]) => set.has(n)).map(([id]) => id);
-    if (homes.length !== 1) return { lines, check: 'unconfirmed' };
-    moved.add(homes[0]);
+    const distance = (id: number) => Math.min(...lines.map((cited) => Math.abs(cited - id)));
+    const nearest = homes.reduce((best, id) => (distance(id) < distance(best) ? id : best));
+    if (homes.length === 1 || distance(nearest) <= NEARBY) moved.add(nearest);
   }
-  return { lines: [...moved].sort((a, b) => a - b), check: 'moved' };
+  const corrected = [...moved].sort((a, b) => a - b);
+  return missingFrom(corrected).length === 0 ? { lines: corrected, check: 'moved' } : { lines, check: 'unconfirmed' };
 }
 
 export function checkAll<T extends { lines: readonly number[] }>(

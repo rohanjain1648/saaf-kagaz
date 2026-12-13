@@ -3,6 +3,7 @@ import { parsePartialJson, type DeepPartial } from 'ai';
 import type { z } from 'zod';
 import type { Change } from './changes';
 import type { LangCode } from './languages';
+import { hidePersonal } from './privacy';
 import { explanation, type Comparison, type Explanation, type transcript } from './schema';
 import type { Check, DocLine } from './types';
 
@@ -33,7 +34,8 @@ async function post(path: string, body: unknown, signal?: AbortSignal): Promise<
   return response;
 }
 
-const plain = (lines: DocLine[]) => lines.map(({ id, page, text }) => ({ id, page, text }));
+/** What leaves the browser: text only, with personal identifiers hidden. */
+const outgoing = (lines: DocLine[]) => lines.map(({ id, page, text }) => ({ id, page, text: hidePersonal(text) }));
 
 export async function readPage(image: string, signal: AbortSignal): Promise<z.infer<typeof transcript>> {
   return (await post('read', { image }, signal)).json();
@@ -45,7 +47,7 @@ async function explainOnce(
   onPartial: (partial: DeepPartial<Explanation>) => void,
   signal: AbortSignal,
 ): Promise<Explanation | null> {
-  const response = await post('explain', { lang, lines: plain(lines) }, signal);
+  const response = await post('explain', { lang, lines: outgoing(lines) }, signal);
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
   let text = '';
   let shown = 0;
@@ -99,10 +101,10 @@ export async function ask(
   question: string,
   history: { question: string; answer: string }[],
 ): Promise<AskReply> {
-  return (await post('ask', { lang, lines: plain(lines), question, history: history.slice(-6) })).json();
+  return (await post('ask', { lang, lines: outgoing(lines), question, history: history.slice(-6) })).json();
 }
 
 export async function compare(changes: Change[], lang: LangCode): Promise<Comparison> {
-  const body = { lang, changes: changes.map(({ before, after }) => ({ before, after })) };
+  const body = { lang, changes: changes.map(({ before, after }) => ({ before: hidePersonal(before), after: hidePersonal(after) })) };
   return (await post('compare', body)).json();
 }

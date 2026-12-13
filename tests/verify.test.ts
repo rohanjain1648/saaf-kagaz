@@ -37,6 +37,33 @@ describe('checkStatement', () => {
   });
 });
 
+describe('checkStatement, false alarms', () => {
+  const doc = [
+    '2. Rent. Pay on or before the 5th day of every month',
+    'by bank transfer.',
+    '3. Late payment. If rent is late the tenant shall',
+    'pay Rs. 500/- for each day.',
+    '7. Lock-in period. The tenant shall not leave early.',
+    'The term begins on 1st January',
+    '2027 for the flat.',
+    '8. Visitors. Overnight guests need permission.',
+  ].map((text, i) => ({ id: i + 1, page: 1, text }));
+  const small = indexLines(doc);
+
+  it('does not read "one-sided" as a number', () => {
+    expect(checkStatement(small, [5], ['This is a one-sided term']).check).toBe('confirmed');
+  });
+  it('accepts a number from a clause close by, and cites it', () => {
+    expect(checkStatement(small, [4], ['₹500 a day after the 5th'])).toEqual({ lines: [1, 4], check: 'moved' });
+  });
+  it('does not mistake a clause number for a fact', () => {
+    expect(checkStatement(small, [5], ['You cannot leave for 7 months']).check).toBe('unconfirmed');
+  });
+  it('accepts a date that is written elsewhere, over two lines', () => {
+    expect(checkStatement(small, [2], ['Start paying on 1 January 2027']).check).toBe('moved');
+  });
+});
+
 describe('dateIsWritten', () => {
   it('tells written dates from worked-out ones', () => {
     expect(dateIsWritten(index, '2027-01-01', [2])).toBe(true);

@@ -6,13 +6,14 @@ import { route } from '@/server/guard';
 import { runObject } from '@/server/models';
 import { translateInstructions } from '@/server/prompts';
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const translated = z.object({ texts: z.array(z.object({ n: z.number().int(), text: z.string() })) });
 
 async function translate(lang: LangCode, texts: Map<number, string>, signal: AbortSignal) {
   const result = await runObject({
     task: 'translate',
+    patience: 50_000,
     schema: translated,
     instructions: translateInstructions(lang),
     messages: [{ role: 'user', content: JSON.stringify([...texts].map(([n, text]) => ({ n, text }))) }],

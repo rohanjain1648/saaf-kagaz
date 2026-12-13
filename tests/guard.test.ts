@@ -33,11 +33,12 @@ describe('route', () => {
 });
 
 describe('candidates', () => {
-  it('uses whichever providers are set up, gateway first', () => {
+  it('uses whichever providers are set up, with the gateway last', () => {
     expect(candidates('ask', {})).toEqual([]);
+    expect(candidates('ask', { VERCEL: '1' }).every((c) => c.name.startsWith('gateway:'))).toBe(true);
     const both = candidates('ask', { VERCEL: '1', GOOGLE_GENERATIVE_AI_API_KEY: 'x' }).map((c) => c.name);
-    expect(both[0]).not.toContain('google-direct');
-    expect(both.at(-1)).toContain('google-direct');
+    expect(both[0]).toMatch(/^gemini/);
+    expect(both.at(-1)).toMatch(/^gateway:/);
   });
 });
 

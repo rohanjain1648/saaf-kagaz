@@ -3,7 +3,7 @@ import { route } from '@/server/guard';
 import { runStream } from '@/server/models';
 import { explainInstructions, numberedDocument } from '@/server/prompts';
 
-export const maxDuration = 180;
+export const maxDuration = 300;
 
 /** Streams the explanation as JSON. The browser checks it once it is complete. */
 export const POST = route('explain', 20, explainRequest, async ({ lang, lines }, request) => {

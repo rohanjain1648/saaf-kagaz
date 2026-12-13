@@ -18,7 +18,7 @@ const ui = {
   'add.samplePhoto': 'Try a sample photo',
   'add.drop': 'or drop it here',
   'add.limit': 'Up to 20 pages. For photos, choose all the pages together, in order.',
-  'add.privacy': 'We do not keep your document. It is sent to an AI service only to prepare your answer.',
+  'add.privacy': 'We do not keep your document. Google’s AI prepares the answer, and Google may use what it receives to improve its services. We hide phone, Aadhaar, PAN and account numbers in PDFs. In photos, cover them first.',
 
   'busy.opening': 'Opening your document',
   'busy.reading': 'Reading page {done} of {total}',

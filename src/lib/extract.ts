@@ -6,7 +6,8 @@
  */
 import type { PDFPageProxy } from 'pdfjs-dist';
 import { readPage } from './api';
-import { buildLines, needsVision, type BuiltLine, type Piece } from './lines';
+import { needsVision, type BuiltLine } from './lines';
+import { textOfPage } from './pdf';
 import type { Doc, DocLine, DocPage } from './types';
 
 export type ReadError = 'bad_file' | 'password' | 'too_many_pages' | 'no_text';
@@ -61,17 +62,8 @@ async function pdfPage(page: PDFPageProxy): Promise<RawPage> {
   canvas.height = Math.round(viewport.height);
   await page.render({ canvas, viewport }).promise;
 
-  const content = await page.getTextContent();
-  const pieces: Piece[] = [];
-  const fonts = new Set<string>();
-  for (const item of content.items) {
-    if (!('str' in item)) continue;
-    const [x, y] = base.convertToViewportPoint(item.transform[4], item.transform[5]) as [number, number];
-    pieces.push({ text: item.str, x, y, width: item.width, height: item.height });
-    if (page.commonObjs.has(item.fontName)) fonts.add(page.commonObjs.get(item.fontName)?.name ?? '');
-  }
-  const lines = buildLines(pieces, base.width, base.height);
-  const vision = needsVision(lines, [...fonts]);
+  const { lines, fonts } = await textOfPage(page);
+  const vision = needsVision(lines, fonts);
   return { source: vision ? 'vision' : 'pdf-text', image: await toJpeg(canvas), lines: vision ? [] : lines };
 }
 
