@@ -63,7 +63,7 @@ describe('a weak connection', () => {
     });
     vi.stubGlobal('fetch', fetch);
     const reply = ask(lines, 'en', 'Rent?', []);
-    await vi.advanceTimersByTimeAsync(70_000);
+    await vi.advanceTimersByTimeAsync(25_000);
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(await reply).toEqual(answer);
   });

@@ -17,8 +17,12 @@ export class ApiProblem extends Error {
 
 /** Long enough for a phone to find its signal again. */
 const RECONNECT_MS = 1_000;
-/** A connection can die without an error. The server may need 25 s per model it tries. */
-const SILENCE_MS = 60_000;
+/**
+ * A connection can die without an error, so silence counts as a drop. The first
+ * words may take a while, as the server tries several models. Later gaps are short.
+ */
+const FIRST_WORDS_MS = 60_000;
+const NEXT_WORDS_MS = 20_000;
 
 /**
  * Sends a request and reads the reply with `read`. Phones lose their connection,
@@ -27,12 +31,12 @@ const SILENCE_MS = 60_000;
 async function post<T>(path: string, body: unknown, read: (response: Response) => Promise<T>, signal?: AbortSignal): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     const silent = new AbortController();
-    const watch = () => setTimeout(() => silent.abort(), SILENCE_MS);
-    let timer = watch();
+    const watch = (limit: number) => setTimeout(() => silent.abort(), limit);
+    let timer = watch(FIRST_WORDS_MS);
     const heard = new TransformStream<Uint8Array, Uint8Array>({
       transform(chunk, controller) {
         clearTimeout(timer);
-        timer = watch();
+        timer = watch(NEXT_WORDS_MS);
         controller.enqueue(chunk);
       },
     });
