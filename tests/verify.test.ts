@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkStatement, dateIsWritten, findLeftovers, indexLines, sameNumbers } from '@/lib/verify';
+import { checkStatement, dateIsWritten, englishLeftIn, findLeftovers, indexLines, sameNumbers } from '@/lib/verify';
 import type { DocLine } from '@/lib/types';
 
 const lines: DocLine[] = [
@@ -96,5 +96,12 @@ describe('sameNumbers', () => {
   it('rejects one that changes or loses a number', () => {
     expect(sameNumbers('Pay ₹18,500', '₹1,850 दें')).toBe(false);
     expect(sameNumbers('Pay ₹18,500', 'किराया दें')).toBe(false);
+  });
+});
+
+describe('englishLeftIn', () => {
+  it('finds words the reader may not be able to read', () => {
+    expect(englishLeftIn('मालिक आपका पूरा deposit रख लेगा')).toEqual(['deposit']);
+    expect(englishLeftIn('Google का AI {total} PDF और PAN')).toEqual([]);
   });
 });

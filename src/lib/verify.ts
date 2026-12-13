@@ -126,3 +126,7 @@ export function sameNumbers(a: string, b: string): boolean {
   for (const n of digits(b)) if (!left.has(n)) return false;
   return true;
 }
+
+/** English words left behind in a translation. Short abbreviations are fine. */
+export const englishLeftIn = (text: string): string[] =>
+  (text.replace(/\{\w+\}/g, '').match(/[A-Za-z]{4,}/g) ?? []).filter((word) => word !== 'Google');

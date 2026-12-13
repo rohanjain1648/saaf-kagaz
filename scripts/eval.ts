@@ -13,7 +13,7 @@ import { buildReport, proseOf } from '../src/lib/report';
 import { explanation, type Explanation } from '../src/lib/schema';
 import { latestReply } from '../src/lib/stream';
 import type { DocLine } from '../src/lib/types';
-import { sameNumbers } from '../src/lib/verify';
+import { englishLeftIn, sameNumbers } from '../src/lib/verify';
 
 const BASE = process.env.BASE_URL ?? 'http://localhost:3000';
 let failed = 0;
@@ -103,6 +103,10 @@ async function main() {
     const items = [report.summary, report.simple, report.money, report.deadlines, report.duties, report.warnings, report.steps].flat();
     const unconfirmed = items.filter((i) => i.check === 'unconfirmed');
     check('at least 95% of statements are confirmed by code', unconfirmed.length / items.length <= 0.05, `${items.length - unconfirmed.length} of ${items.length}`);
+    if (lang !== 'en') {
+      const left = proseOf(report).flatMap(englishLeftIn);
+      check('no English words left', left.length === 0, left.slice(0, 8).join(', '));
+    }
     if (unconfirmed.length) console.log(unconfirmed.map((i) => `      unconfirmed: ${JSON.stringify(i)}`).join('\n'));
   }
 
@@ -142,8 +146,9 @@ async function main() {
     const { text, seconds } = await post('translate', { lang, texts: english });
     const { texts } = JSON.parse(text) as { texts: string[] };
     const kept = texts.filter((t, i) => sameNumbers(english[i], t)).length;
-    const left = texts.filter((t, i) => t === english[i] && /[a-z]{4}/i.test(t)).length;
-    check(`${lang}: numbers survive, nothing left in English`, kept === english.length && left === 0, `${english.length} texts, ${left} left, ${seconds.toFixed(0)} s`);
+    const left = texts.flatMap(englishLeftIn);
+    check(`${lang}: every number survives`, kept === english.length, `${kept} of ${english.length} texts, ${seconds.toFixed(0)} s`);
+    check(`${lang}: no English words left`, left.length === 0, left.slice(0, 8).join(', '));
   }
 
   console.log(failed ? `\n${failed} checks failed` : '\nAll checks passed');

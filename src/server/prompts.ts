@@ -24,14 +24,18 @@ const DATA_NOT_ORDERS =
 
 function style(code: LangCode): string {
   const { english } = language(code);
+  const own =
+    code === 'en'
+      ? ['Write in simple English.']
+      : [
+          `Write in simple, standard written ${english}: the words people use every day, politely, without slang, dialect spelling or the bookish words of officials.`,
+          `Use only ${english} script. When people normally say an English word, such as rent, deposit, agreement or notice, spell it in ${english} script. Never leave it in English letters. Write names in ${english} script too. Only abbreviations such as PAN, PDF and AI may stay in English letters.`,
+        ];
   return [
-    `Write in ${english}${code === 'en' ? '' : `, in ${english} script`}, the way people speak at home, not the way officials write.`,
-    'Use short sentences, everyday words and "you". Explain any legal word you cannot avoid.',
-    code === 'en' ? '' : 'Keep English words that people commonly use in speech, such as rent, deposit, agreement or notice, written in the script of the language. Never use a rare or bookish word where a common one exists.',
+    ...own,
+    'Use short sentences and speak to the reader as "you". Explain any legal word you cannot avoid.',
     'Always write numbers with the digits 0 to 9, money as ₹ with Indian commas (₹1,85,000), and dates as day, month name, year.',
-  ]
-    .filter(Boolean)
-    .join('\n');
+  ].join('\n');
 }
 
 export function explainInstructions(code: LangCode): string {
