@@ -1,0 +1,116 @@
+/**
+ * Checks AI output against the document without using AI.
+ *
+ * The model cites line numbers. This file decides whether those citations hold:
+ * do the lines exist, and do they contain the numbers the statement uses?
+ */
+import { findAmounts, findDates, findNumbers } from './numbers';
+import type { Check, Checked, DocLine } from './types';
+
+/** A clause wraps over several lines, so look just around a citation too. */
+const REACH = 1;
+
+export type LineIndex = {
+  byId: Map<number, DocLine>;
+  numbers: Map<number, Set<number>>;
+  all: Set<number>;
+};
+
+export function indexLines(lines: DocLine[]): LineIndex {
+  const numbers = new Map(lines.map((line) => [line.id, findNumbers(line.text)]));
+  const all = new Set<number>();
+  for (const set of numbers.values()) for (const n of set) all.add(n);
+  return { byId: new Map(lines.map((line) => [line.id, line])), numbers, all };
+}
+
+function numbersNear(index: LineIndex, ids: number[]): Set<number> {
+  const near = new Set<number>();
+  for (const id of ids) {
+    for (let i = id - REACH; i <= id + REACH; i++) {
+      for (const n of index.numbers.get(i) ?? []) near.add(n);
+    }
+  }
+  return near;
+}
+
+export function cleanCitations(index: LineIndex, ids: readonly (number | undefined)[]): number[] {
+  const real = ids.filter((id): id is number => id !== undefined && index.byId.has(id));
+  return [...new Set(real)].sort((a, b) => a - b);
+}
+
+/** Checks one statement: `texts` are the parts of it that may contain numbers. */
+export function checkStatement(
+  index: LineIndex,
+  cited: readonly (number | undefined)[],
+  texts: (string | null | undefined)[],
+): { lines: number[]; check: Check } {
+  const lines = cleanCitations(index, cited);
+  const claimed = [...findNumbers(texts.filter(Boolean).join(' \n '))];
+  const near = numbersNear(index, lines);
+  const missing = claimed.filter((n) => !near.has(n));
+
+  if (lines.length > 0 && missing.length === 0) return { lines, check: 'confirmed' };
+  if (missing.some((n) => !index.all.has(n))) return { lines, check: 'unconfirmed' };
+  if (missing.length === 0) return { lines, check: 'unconfirmed' };
+
+  // Every number exists, just not where the model said. Small numbers turn up
+  // anywhere, so only move the citation when the number appears on one line.
+  const moved = new Set(lines);
+  for (const n of missing) {
+    const homes = [...index.numbers].filter(([, set]) => set.has(n)).map(([id]) => id);
+    if (homes.length !== 1) return { lines, check: 'unconfirmed' };
+    moved.add(homes[0]);
+  }
+  return { lines: [...moved].sort((a, b) => a - b), check: 'moved' };
+}
+
+export function checkAll<T extends { lines: readonly number[] }>(
+  index: LineIndex,
+  items: T[],
+  textsOf: (item: T) => (string | null | undefined)[],
+): Checked<T>[] {
+  return items.map((item) => ({ ...item, ...checkStatement(index, item.lines, textsOf(item)) }));
+}
+
+/** True when the document itself contains this date near the cited lines. */
+export function dateIsWritten(index: LineIndex, isoDate: string, cited: number[]): boolean {
+  // Join neighbours: "1st January" and "2027" may be on different lines.
+  return cited.some((id) => {
+    const around = [id - 1, id, id + 1].map((i) => index.byId.get(i)?.text ?? '').join(' ');
+    return findDates(around).some((d) => d.iso === isoDate);
+  });
+}
+
+export type Leftover = { text: string; line: number; kind: 'amount' | 'date' };
+
+/** Amounts and dates in the document that no extracted item points to. */
+export function findLeftovers(lines: DocLine[], coveredLines: Iterable<number>, coveredTexts: string[]): Leftover[] {
+  const covered = new Set<number>();
+  for (const id of coveredLines) for (let i = id - REACH; i <= id + REACH; i++) covered.add(i);
+  const mentioned = findNumbers(coveredTexts.join(' \n '));
+  const seen = new Set<string>();
+  const leftovers: Leftover[] = [];
+  const add = (item: Leftover, key: string) => {
+    if (seen.has(key) || covered.has(item.line)) return;
+    seen.add(key);
+    leftovers.push(item);
+  };
+  for (const line of lines) {
+    for (const a of findAmounts(line.text)) {
+      if (!mentioned.has(a.value)) add({ text: a.text, line: line.id, kind: 'amount' }, `a${a.value}`);
+    }
+    for (const d of findDates(line.text)) add({ text: d.text, line: line.id, kind: 'date' }, `d${d.iso}`);
+  }
+  return leftovers;
+}
+
+/** True when both texts use exactly the same numbers. Used for translations. */
+export function sameNumbers(a: string, b: string): boolean {
+  const left = findNumbers(a);
+  const right = findNumbers(b);
+  // English number words have no counterpart in other scripts, so compare digits.
+  const digits = (text: string) => new Set([...findNumbers(text.replace(/[A-Za-z]+/g, ' '))]);
+  for (const n of digits(a)) if (!right.has(n)) return false;
+  for (const n of digits(b)) if (!left.has(n)) return false;
+  return true;
+}

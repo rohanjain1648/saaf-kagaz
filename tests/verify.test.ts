@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+import { checkStatement, dateIsWritten, findLeftovers, indexLines, sameNumbers } from '@/lib/verify';
+import type { DocLine } from '@/lib/types';
+
+const lines: DocLine[] = [
+  'RENTAL AGREEMENT',
+  'This agreement starts on 1st January 2027 and runs for',
+  'eleven (11) months.',
+  'The parties agree as follows.',
+  'The monthly rent is Rs. 18,500/- payable on or before',
+  'the 5th day of each month.',
+  'The tenant shall keep the house clean.',
+  'A deposit of Rs. 1,85,000/- shall be paid.',
+  'The house has a blue door.',
+  'A late fee of Rs. 500/- per day shall apply.',
+].map((text, i) => ({ id: i + 1, page: 1, text }));
+const index = indexLines(lines);
+
+describe('checkStatement', () => {
+  it('confirms a number on the cited line', () => {
+    expect(checkStatement(index, [5], ['Pay ₹18,500 every month'])).toEqual({ lines: [5], check: 'confirmed' });
+  });
+  it('confirms a number on the next line of the same clause', () => {
+    expect(checkStatement(index, [5], ['Pay ₹18,500 by the 5th']).check).toBe('confirmed');
+  });
+  it('understands digits in the reader’s script', () => {
+    expect(checkStatement(index, [5], ['हर महीने ₹१८,५०० दें']).check).toBe('confirmed');
+  });
+  it('moves a wrong citation to the line that has the number', () => {
+    expect(checkStatement(index, [1], ['The deposit is ₹1,85,000'])).toEqual({ lines: [1, 8], check: 'moved' });
+  });
+  it('flags a number that is not in the document', () => {
+    expect(checkStatement(index, [5], ['Pay ₹19,500 every month']).check).toBe('unconfirmed');
+  });
+  it('drops lines that do not exist', () => {
+    expect(checkStatement(index, [99], ['Keep the house clean'])).toEqual({ lines: [], check: 'unconfirmed' });
+  });
+});
+
+describe('dateIsWritten', () => {
+  it('tells written dates from worked-out ones', () => {
+    expect(dateIsWritten(index, '2027-01-01', [2])).toBe(true);
+    expect(dateIsWritten(index, '2027-11-30', [2])).toBe(false);
+  });
+});
+
+describe('findLeftovers', () => {
+  it('lists amounts and dates nobody explained', () => {
+    const left = findLeftovers(lines, [5, 8], ['₹18,500', '₹1,85,000']);
+    expect(left).toEqual([
+      { text: '1st January 2027', line: 2, kind: 'date' },
+      { text: 'Rs. 500/-', line: 10, kind: 'amount' },
+    ]);
+  });
+});
+
+describe('sameNumbers', () => {
+  it('accepts a translation that keeps the numbers', () => {
+    expect(sameNumbers('Pay ₹18,500 by the 5th', '5 तारीख तक ₹18,500 दें')).toBe(true);
+  });
+  it('rejects one that changes or loses a number', () => {
+    expect(sameNumbers('Pay ₹18,500', '₹1,850 दें')).toBe(false);
+    expect(sameNumbers('Pay ₹18,500', 'किराया दें')).toBe(false);
+  });
+});
