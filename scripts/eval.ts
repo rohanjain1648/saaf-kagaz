@@ -11,6 +11,7 @@ import { findAmounts, findNumbers } from '../src/lib/numbers';
 import { textOfPage } from '../src/lib/pdf';
 import { buildReport, proseOf } from '../src/lib/report';
 import { explanation, type Explanation } from '../src/lib/schema';
+import { latestReply } from '../src/lib/stream';
 import type { DocLine } from '../src/lib/types';
 import { sameNumbers } from '../src/lib/verify';
 
@@ -45,7 +46,7 @@ async function pdfLines(path: string): Promise<DocLine[]> {
 
 async function explain(lines: DocLine[], lang: string): Promise<{ raw: Explanation; seconds: number }> {
   const { text, seconds } = await post('explain', { lang, lines });
-  return { raw: explanation.parse(JSON.parse(text)), seconds };
+  return { raw: explanation.parse(JSON.parse(latestReply(text))), seconds };
 }
 
 /** The risky clauses planted in the sample, by a phrase each one contains. */

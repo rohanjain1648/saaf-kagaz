@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import type { Change } from './changes';
 import type { LangCode } from './languages';
 import { hidePersonal } from './privacy';
+import { latestReply } from './stream';
 import { explanation, type Comparison, type Explanation, type transcript } from './schema';
 import type { Check, DocLine } from './types';
 
@@ -54,7 +55,9 @@ async function explainOnce(
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
-    text += value;
+    const before = text.length;
+    text = latestReply(text + value);
+    if (text.length < before) shown = 0; // another model took over
     // Parsing the whole text on every chunk would be slow on a cheap phone.
     if (text.length - shown > 120) {
       shown = text.length;

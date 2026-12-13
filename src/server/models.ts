@@ -8,6 +8,7 @@
 import { google } from '@ai-sdk/google';
 import { generateText, Output, streamText, type LanguageModel, type ModelMessage } from 'ai';
 import type { z } from 'zod';
+import { RESTART } from '@/lib/stream';
 
 export type Task = 'read' | 'explain' | 'ask' | 'translate' | 'compare';
 
@@ -53,102 +54,125 @@ type Job<S extends z.ZodType> = {
   patience?: number;
 };
 
-const withTimeout = (signal: AbortSignal | undefined, ms: number) =>
-  AbortSignal.any([AbortSignal.timeout(ms), ...(signal ? [signal] : [])]);
-
-/** Logs which model failed and why, never the document. */
-function logFailure(task: Task, name: string, error: unknown) {
-  const status = (error as { statusCode?: number })?.statusCode ?? '';
-  console.error(`[ai] ${task} failed on ${name}:`, (error as Error)?.name, status);
-}
-
 const settings = { temperature: 0, reasoning: 'minimal', maxRetries: 0 } as const;
 
 globalThis.AI_SDK_LOG_WARNINGS = false;
 
-export async function runObject<S extends z.ZodType>(job: Job<S>): Promise<z.infer<S>> {
-  for (const { name, model } of candidates(job.task)) {
-    try {
-      const result = await generateText({
-        ...settings,
-        model,
-        instructions: job.instructions,
-        messages: job.messages,
-        output: Output.object({ schema: job.schema }),
-        abortSignal: withTimeout(job.signal, job.patience ?? PATIENCE_MS),
-      });
-      return result.output as z.infer<S>;
-    } catch (error) {
-      if (job.signal?.aborted) throw error;
-      logFailure(job.task, name, error);
+const anySignal = (...signals: (AbortSignal | undefined)[]) =>
+  AbortSignal.any(signals.filter((signal) => signal !== undefined));
+
+/** Overload passes in seconds. A used-up quota or a bad key does not. */
+function mayRecover(error: unknown): boolean {
+  const status = (error as { statusCode?: number })?.statusCode;
+  return status === undefined || status >= 500;
+}
+
+/**
+ * Calls `attempt` with each model until one succeeds. Models that were only busy
+ * get a second chance after the others have been tried.
+ */
+async function firstThatWorks<T>(
+  task: Task,
+  models: Candidate[],
+  signal: AbortSignal | undefined,
+  attempt: (model: LanguageModel) => Promise<T>,
+): Promise<T> {
+  let round = models;
+  for (const pause of [0, 2_000]) {
+    if (round.length === 0) break;
+    if (pause) await new Promise((resolve) => setTimeout(resolve, pause));
+    const busy: Candidate[] = [];
+    for (const candidate of round) {
+      try {
+        return await attempt(candidate.model);
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        // The name and status only, never the document.
+        console.error(`[ai] ${task} failed on ${candidate.name}:`, (error as Error)?.name, (error as { statusCode?: number })?.statusCode ?? '');
+        if (mayRecover(error)) busy.push(candidate);
+      }
     }
+    round = busy;
   }
   throw new NoModelError();
 }
 
-/** Ends the stream when the model breaks off, so the browser knows to retry. */
-export const BROKEN_STREAM = '\u0000broken';
-
-/**
- * Streams the JSON text of an object. Waits for the first characters before
- * returning, so a model that fails at the start can still be replaced.
- */
-export async function runStream<S extends z.ZodType>(job: Job<S>): Promise<ReadableStream<Uint8Array>> {
-  for (const { name, model } of candidates(job.task)) {
-    const slow = new AbortController();
-    const timer = setTimeout(() => slow.abort(new Error('too slow to start')), PATIENCE_MS);
-    const result = streamText({
+export function runObject<S extends z.ZodType>(job: Job<S>, models = candidates(job.task)): Promise<z.infer<S>> {
+  return firstThatWorks(job.task, models, job.signal, async (model) => {
+    const result = await generateText({
       ...settings,
       model,
       instructions: job.instructions,
       messages: job.messages,
       output: Output.object({ schema: job.schema }),
-      abortSignal: AbortSignal.any([slow.signal, ...(job.signal ? [job.signal] : [])]),
-      onError: () => {}, // handled below
+      abortSignal: anySignal(job.signal, AbortSignal.timeout(job.patience ?? PATIENCE_MS)),
     });
-    const parts = result.stream[Symbol.asyncIterator]();
+    return result.output as z.infer<S>;
+  });
+}
 
-    const nextText = async (): Promise<string | null> => {
-      for (;;) {
-        const { value, done } = await parts.next();
-        if (done) return null;
-        if (value.type === 'error') throw value.error;
-        if (value.type === 'abort') throw new Error('stopped');
-        if (value.type === 'text-delta' && value.text) return value.text;
+/**
+ * Streams the JSON text of an object. If a model breaks off half way, RESTART is
+ * sent and the next model begins again; the browser drops what came before it.
+ */
+export function runStream<S extends z.ZodType>(job: Job<S>, models = candidates(job.task)): Promise<ReadableStream<Uint8Array>> {
+  const encoder = new TextEncoder();
+  const closed = new AbortController();
+  const signal = anySignal(job.signal, closed.signal);
+
+  return new Promise((resolve, reject) => {
+    let output: ReadableStreamDefaultController<Uint8Array> | null = null;
+    const send = (text: string) => {
+      if (!output) {
+        // Answer only once there is something to say, so that a total failure
+        // can still be reported as an error.
+        const stream = new ReadableStream<Uint8Array>({
+          start: (controller) => void (output = controller),
+          cancel: () => closed.abort(),
+        });
+        resolve(stream);
       }
+      output!.enqueue(encoder.encode(text));
     };
 
-    let first: string | null;
-    try {
-      first = await nextText();
-      if (first === null) throw new Error('empty response');
-    } catch (error) {
-      if (job.signal?.aborted) throw error;
-      logFailure(job.task, name, error);
-      continue;
-    } finally {
-      clearTimeout(timer);
-    }
-
-    const encoder = new TextEncoder();
-    let pending: string | null = first;
-    return new ReadableStream<Uint8Array>({
-      async pull(controller) {
-        try {
-          const text = pending ?? (await nextText());
-          pending = null;
-          if (text === null) controller.close();
-          else controller.enqueue(encoder.encode(text));
-        } catch (error) {
-          logFailure(job.task, name, error);
-          controller.enqueue(encoder.encode(BROKEN_STREAM));
-          controller.close();
+    firstThatWorks(job.task, models, signal, async (model) => {
+      if (output) send(RESTART);
+      const stalled = new AbortController();
+      const watch = () => setTimeout(() => stalled.abort(), PATIENCE_MS);
+      let timer = watch();
+      try {
+        const result = streamText({
+          ...settings,
+          model,
+          instructions: job.instructions,
+          messages: job.messages,
+          output: Output.object({ schema: job.schema }),
+          abortSignal: anySignal(signal, stalled.signal),
+          onError: () => {}, // thrown below instead
+        });
+        let length = 0;
+        for await (const part of result.stream) {
+          if (part.type === 'error') throw part.error;
+          if (part.type === 'abort') throw new Error('stalled');
+          if (part.type !== 'text-delta' || !part.text) continue;
+          clearTimeout(timer);
+          timer = watch();
+          length += part.text.length;
+          send(part.text);
         }
+        if (length === 0) throw new Error('empty reply');
+        if ((await result.finishReason) !== 'stop') throw new Error('cut short');
+      } finally {
+        clearTimeout(timer);
+      }
+    }).then(
+      () => output!.close(),
+      (error) => {
+        if (!output) return reject(error);
+        if (signal.aborted) return;
+        send(RESTART); // nothing follows, so the browser sees an empty reply
+        output.close();
       },
-      async cancel() {
-        await parts.return?.();
-      },
-    });
-  }
-  throw new NoModelError();
+    );
+  });
 }
