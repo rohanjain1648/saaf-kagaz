@@ -1,0 +1,123 @@
+@import 'tailwindcss';
+
+/*
+ * One rule runs through the whole design: green is the document's own words,
+ * white is our explanation. The green is the legal paper Indian agreements are
+ * typed on; the violet is the ink of a rubber stamp.
+ */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+  --color-ink: #1f1a3d;
+  --color-soft: #595477;
+  --color-rule: #dcd9e8;
+  --color-wash: #f5f4fa;
+  --color-stamp: #4f2ba3;
+  --color-stamp-deep: #3a1d80;
+  --color-paper: #dfebd8;
+  --color-paper-deep: #bfd4b5;
+  --color-typed: #16281a;
+  --color-margin: #c2566b;
+  --color-mark: #ffe352;
+  --color-risk: #ad1f1a;
+  --color-risk-wash: #fdeeec;
+  --color-care: #8a5200;
+  --color-care-wash: #fff4dc;
+  --color-good: #1c6b3f;
+
+  --font-sans: var(--f-latin), var(--f-deva), var(--f-beng), var(--f-telu), var(--f-taml), var(--f-gujr),
+    var(--f-knda), var(--f-orya), var(--f-mlym), var(--f-guru), var(--f-arab), system-ui, sans-serif;
+  --font-typed: var(--f-typed), var(--f-deva), var(--f-beng), var(--f-telu), var(--f-taml), var(--f-gujr),
+    var(--f-knda), var(--f-orya), var(--f-mlym), var(--f-guru), var(--f-arab), 'Times New Roman', serif;
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 8.5rem;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-white);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 1.125rem;
+    line-height: 1.5;
+  }
+  /* Nastaliq slopes steeply and needs far more room between lines. */
+  html[lang='ur'] body {
+    line-height: 2.1;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    line-height: 1.15;
+  }
+  html[lang]:not([lang='en']) :is(h1, h2, h3) {
+    line-height: 1.35;
+  }
+  html[lang='ur'] :is(h1, h2, h3) {
+    line-height: 1.9;
+  }
+  button,
+  select,
+  label[data-button] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-stamp);
+    outline-offset: 2px;
+  }
+}
+
+/* A highlighter pen: slightly uneven, and it leaves the letters readable. */
+@utility highlighted {
+  background-image: linear-gradient(
+    177deg,
+    transparent 8%,
+    var(--color-mark) 13%,
+    var(--color-mark) 86%,
+    transparent 91%
+  );
+  background-repeat: no-repeat;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding-inline: 0.2em;
+  margin-inline: -0.2em;
+}
+
+/* The one unprompted animation: the pen crosses the clause, then the meaning shows. */
+@keyframes pen {
+  from {
+    background-size: 0% 100%;
+  }
+  to {
+    background-size: 100% 100%;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@utility pen-stroke {
+  animation: pen 1.1s 0.35s cubic-bezier(0.6, 0, 0.3, 1) backwards;
+}
+@utility after-pen {
+  animation: appear 0.4s 1.35s backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
