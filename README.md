@@ -70,6 +70,7 @@ The model sees the document as numbered lines and can only cite a line number. T
 | It invents a law | It can't. It picks from a [short list written by hand](src/lib/norms.ts) |
 | The document contains hidden instructions to the AI | They are treated as document text. The evaluation includes this attack |
 | A model is busy, stuck or out of quota | The next model in [the list](src/server/models.ts) takes over, even halfway through a reply |
+| The connection drops | The request is sent once more. After that, the app says you seem to be offline and keeps your document |
 
 The check covers numbers, dates and citations. It can't prove that a sentence explains a clause correctly, which is why the original line is always one tap away.
 
@@ -99,7 +100,7 @@ npm run dev                    # http://localhost:3000
 
 | Command | What it does |
 |---|---|
-| `npm test` | 67 unit tests. No key needed |
+| `npm test` | 72 unit tests. No key needed |
 | `npm run typecheck` | Type check |
 | `npm run eval` | Tests the real AI through a running app. Set `BASE_URL` to test another address |
 | `npm run build` and `npm start` | Production build |

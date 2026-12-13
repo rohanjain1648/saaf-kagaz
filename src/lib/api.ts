@@ -15,40 +15,49 @@ export class ApiProblem extends Error {
   }
 }
 
-async function post(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
-  let response: Response;
-  try {
-    response = await fetch(`/api/${path}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      signal,
-    });
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    throw new ApiProblem('offline');
+/** Long enough for a phone to find its signal again. */
+const RECONNECT_MS = 1_000;
+
+/**
+ * Sends a request and reads the reply with `read`. Phones lose their connection,
+ * before or during a reply, so a dropped request is sent once more.
+ */
+async function post<T>(path: string, body: unknown, read: (response: Response) => Promise<T>, signal?: AbortSignal): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(`/api/${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal,
+      });
+      if (!response.ok) {
+        const reply = await response.json().catch(() => null);
+        throw new ApiProblem(reply?.error ?? 'ai_down');
+      }
+      return await read(response);
+    } catch (error) {
+      if (signal?.aborted || error instanceof ApiProblem) throw error;
+      if (attempt === 2) throw new ApiProblem('offline');
+      await new Promise((resolve) => setTimeout(resolve, RECONNECT_MS));
+    }
   }
-  if (!response.ok) {
-    const reply = await response.json().catch(() => null);
-    throw new ApiProblem(reply?.error ?? 'ai_down');
-  }
-  return response;
 }
+
+const json = <T>(response: Response) => response.json() as Promise<T>;
 
 /** What leaves the browser: text only, with personal identifiers hidden. */
 const outgoing = (lines: DocLine[]) => lines.map(({ id, page, text }) => ({ id, page, text: hidePersonal(text) }));
 
 export async function readPage(image: string, signal: AbortSignal): Promise<z.infer<typeof transcript>> {
-  return (await post('read', { image }, signal)).json();
+  return post('read', { image }, json<z.infer<typeof transcript>>, signal);
 }
 
-async function explainOnce(
-  lines: DocLine[],
-  lang: LangCode,
+/** Reads an explanation as it arrives. Null if the model broke off. */
+async function readExplanation(
+  response: Response,
   onPartial: (partial: DeepPartial<Explanation>) => void,
-  signal: AbortSignal,
 ): Promise<Explanation | null> {
-  const response = await post('explain', { lang, lines: outgoing(lines) }, signal);
   const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
   let text = '';
   let shown = 0;
@@ -78,16 +87,16 @@ export async function explain(
   onPartial: (partial: DeepPartial<Explanation>) => void,
   signal: AbortSignal,
 ): Promise<Explanation> {
-  const result =
-    (await explainOnce(lines, lang, onPartial, signal)) ?? (await explainOnce(lines, lang, onPartial, signal));
+  const once = () =>
+    post('explain', { lang, lines: outgoing(lines) }, (response) => readExplanation(response, onPartial), signal);
+  const result = (await once()) ?? (await once());
   if (!result) throw new ApiProblem('ai_down');
   return result;
 }
 
 export async function translate(texts: string[], lang: LangCode, signal?: AbortSignal): Promise<string[]> {
   const unique = [...new Set(texts)];
-  const response = await post('translate', { lang, texts: unique }, signal);
-  const { texts: translated } = (await response.json()) as { texts: string[] };
+  const { texts: translated } = await post('translate', { lang, texts: unique }, json<{ texts: string[] }>, signal);
   const byText = new Map(unique.map((text, i) => [text, translated[i]]));
   return texts.map((text) => byText.get(text) ?? text);
 }
@@ -104,10 +113,10 @@ export async function ask(
   question: string,
   history: { question: string; answer: string }[],
 ): Promise<AskReply> {
-  return (await post('ask', { lang, lines: outgoing(lines), question, history: history.slice(-6) })).json();
+  return post('ask', { lang, lines: outgoing(lines), question, history: history.slice(-6) }, json<AskReply>);
 }
 
 export async function compare(changes: Change[], lang: LangCode): Promise<Comparison> {
   const body = { lang, changes: changes.map(({ before, after }) => ({ before: hidePersonal(before), after: hidePersonal(after) })) };
-  return (await post('compare', body)).json();
+  return post('compare', body, json<Comparison>);
 }

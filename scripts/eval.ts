@@ -23,16 +23,23 @@ function check(name: string, ok: boolean, detail = '') {
   console.log(`${ok ? 'pass' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
 }
 
-async function post(path: string, body: unknown) {
+async function post(path: string, body: unknown, mayRetry = true): Promise<{ text: string; seconds: number }> {
   const started = Date.now();
-  const response = await fetch(`${BASE}/api/${path}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
-  const text = await response.text();
-  return { text, seconds: (Date.now() - started) / 1000 };
+  try {
+    const response = await fetch(`${BASE}/api/${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const text = await response.text();
+    if (!response.ok) throw new Error(`${path}: ${response.status} ${text}`);
+    return { text, seconds: (Date.now() - started) / 1000 };
+  } catch (error) {
+    // Like the app, send a request once more if the connection dropped.
+    if (!(error instanceof TypeError) || !mayRetry) throw error;
+    console.log(`      connection dropped during "${path}", sending it again`);
+    return post(path, body, false);
+  }
 }
 
 async function pdfLines(path: string): Promise<DocLine[]> {
